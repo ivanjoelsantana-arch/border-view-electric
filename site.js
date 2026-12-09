@@ -3,6 +3,9 @@
   var D = document, root = D.documentElement;
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var hover = matchMedia('(hover:hover)').matches;
+  // tablets and phones: scrolling runs on the compositor, so anything JS moves per frame fights it.
+  // On touch devices we keep motion that the GPU can run by itself and drop scroll-linked JS effects.
+  var touch = root.classList.contains('touch');
   var lenis = window.__lenis || null;
   var hasGsap = !!(window.gsap && window.ScrollTrigger);
   var $ = function (s, c) { return (c || D).querySelector(s); };
@@ -21,7 +24,8 @@
     nav.classList.toggle('solid', y > 40);
     if (mbar) mbar.classList.toggle('show', y > innerHeight * 0.8);
   }
-  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  var navQ = false;
+  addEventListener('scroll', function () { if (navQ) return; navQ = true; requestAnimationFrame(function () { navQ = false; onScroll(); }); }, { passive: true }); onScroll();
 
   // anchor links glide with Lenis
   $$('a[href^="#"]').forEach(function (a) {
@@ -51,10 +55,16 @@
   (function circuit() {
     var cv = $('#circuit'); if (!cv) return;
     var ctx = cv.getContext('2d'), dim = D.createElement('canvas'), lit = D.createElement('canvas'), tmp = D.createElement('canvas');
-    var W, H, dpr, traces = [], pulses = [], mx = -999, my = -999, tx, ty, visible = true, t0 = performance.now();
+    var W, H, dpr, traces = [], pulses = [], mx = -999, my = -999, tx, ty, visible = true, t0 = performance.now(), lastW = 0;
     var CELL = 30, YEL = '255,232,75';
+    // pre-rendered glow for pulse heads (canvas shadowBlur per frame is very slow on tablets)
+    var glow = D.createElement('canvas'); glow.width = glow.height = 32;
+    (function () { var g = glow.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      r.addColorStop(0, 'rgba(' + YEL + ',1)'); r.addColorStop(0.18, 'rgba(' + YEL + ',0.95)'); r.addColorStop(0.45, 'rgba(' + YEL + ',0.28)'); r.addColorStop(1, 'rgba(' + YEL + ',0)');
+      g.fillStyle = r; g.fillRect(0, 0, 32, 32); })();
     function build() {
-      dpr = Math.min(devicePixelRatio || 1, 1.5);
+      dpr = touch ? 1 : Math.min(devicePixelRatio || 1, 1.5);
+      lastW = cv.clientWidth;
       W = cv.clientWidth; H = cv.clientHeight;
       [cv, dim, lit, tmp].forEach(function (c) { c.width = W * dpr; c.height = H * dpr; });
       traces = [];
@@ -124,11 +134,12 @@
         gr.addColorStop(0, 'rgba(' + YEL + ',0)'); gr.addColorStop(1, 'rgba(' + YEL + ',0.9)');
         ctx.strokeStyle = gr; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(tail[0], tail[1]); ctx.lineTo(head[0], head[1]); ctx.stroke();
-        if (p.d <= p.t.L) { ctx.fillStyle = 'rgba(' + YEL + ',1)'; ctx.shadowColor = 'rgba(' + YEL + ',1)'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(head[0], head[1], 2.2, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
+        if (p.d <= p.t.L) ctx.drawImage(glow, head[0] - 12, head[1] - 12, 24, 24);
       });
     }
     build(); requestAnimationFrame(frame);
-    var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(build, 200); });
+    // mobile browsers fire resize when the address bar slides; only rebuild when the width really changes
+    var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (Math.abs(cv.clientWidth - lastW) > 2) build(); else { H = cv.clientHeight; } }, 200); });
     var hero = $('.hero');
     hero.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var r = cv.getBoundingClientRect(); tx = e.clientX - r.left; ty = e.clientY - r.top; if (mx < -900) { mx = tx; my = ty; } });
     new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(hero);
@@ -149,7 +160,8 @@
       var r = list.getBoundingClientRect(), p = Math.max(0, Math.min(1, (mid - r.top) / r.height));
       if (fill) fill.style.transform = 'scaleY(' + p + ')';
     }
-    addEventListener('scroll', update, { passive: true }); update();
+    var q = false;
+    addEventListener('scroll', function () { if (q) return; q = true; requestAnimationFrame(function () { q = false; update(); }); }, { passive: true }); update();
   })();
 
   // ---------- call card: Calling... then Connected ----------
@@ -173,13 +185,14 @@
   // ---------- GSAP scroll work ----------
   if (hasGsap) {
     gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
     var mm = gsap.matchMedia();
 
     // hero photo parallax
-    gsap.to('.hm-frame img', { '--py': '60px', ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
+    if (!touch) gsap.to('.hm-frame img', { '--py': '60px', ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
 
-    // services: horizontal pan, pinned (desktop)
-    mm.add('(min-width: 901px)', function () {
+    // services: horizontal pan, pinned (desktop with a mouse; touch devices swipe the row natively)
+    if (!touch) mm.add('(min-width: 901px)', function () {
       var track = $('#svcTrack'), prog = $('#svcProg');
       var dist = function () { return Math.max(0, track.scrollWidth - innerWidth); };
       gsap.to(track, {
@@ -194,56 +207,110 @@
     // process line charges up
     gsap.to('#procFill', { scaleX: 1, ease: 'none', scrollTrigger: { trigger: '.proc-row', start: 'top 75%', end: 'top 30%', scrub: true } });
 
-    // parallax plates
-    gsap.fromTo('#shopImg', { yPercent: -6 }, { yPercent: 6, ease: 'none', scrollTrigger: { trigger: '.shopband', start: 'top bottom', end: 'bottom top', scrub: true } });
-    gsap.fromTo('#finalImg', { yPercent: -7 }, { yPercent: 7, ease: 'none', scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom top', scrub: true } });
-
-    // objections sheet rises a touch as it arrives
-    gsap.fromTo('.obj', { y: 60 }, { y: 0, ease: 'none', scrollTrigger: { trigger: '.obj', start: 'top bottom', end: 'top 40%', scrub: true } });
+    if (!touch) {
+      // parallax plates
+      gsap.fromTo('#shopImg', { yPercent: -6 }, { yPercent: 6, ease: 'none', scrollTrigger: { trigger: '.shopband', start: 'top bottom', end: 'bottom top', scrub: true } });
+      gsap.fromTo('#finalImg', { yPercent: -7 }, { yPercent: 7, ease: 'none', scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom top', scrub: true } });
+      // objections sheet rises a touch as it arrives
+      gsap.fromTo('.obj', { y: 60 }, { y: 0, ease: 'none', scrollTrigger: { trigger: '.obj', start: 'top bottom', end: 'top 40%', scrub: true } });
+    }
 
     addEventListener('load', function () { ScrollTrigger.refresh(); });
   }
 
+  // services on touch: the progress line follows the native swipe
+  if (touch) (function () {
+    var track = $('#svcTrack'), prog = $('#svcProg'); if (!track || !prog) return;
+    var hint = $('.hint-d'); if (hint) hint.textContent = 'Swipe to explore \u2192';
+    var q = false;
+    track.addEventListener('scroll', function () {
+      if (q) return; q = true;
+      requestAnimationFrame(function () { q = false; var m = track.scrollWidth - track.clientWidth; prog.style.transform = 'scaleX(' + (m > 0 ? Math.min(1, track.scrollLeft / m) : 0) + ')'; });
+    }, { passive: true });
+  })();
+
   // ---------- reviews: auto-rotating, draggable, infinite ----------
+  // The autoplay is a Web Animation on transform, so the browser's compositor runs it on the GPU
+  // and it stays smooth while the page scrolls. JS only steps in while a finger or mouse drags it.
   (function carousel() {
     var rv = $('#rv'), track = $('#rvTrack'); if (!rv || !track) return;
     $$('.rc', track).forEach(function (c) { var k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); track.appendChild(k); });
-    var x = 0, v = 0, speed = reduce ? 0 : 0.045, cur = speed, half = 0, dragging = false, sx = 0, sxOff = 0, lx = 0, lt = 0, moved = 0, hovering = false, seen = true, prev = performance.now();
-    function measure() { half = track.scrollWidth / 2; }
-    measure(); addEventListener('resize', measure); addEventListener('load', measure);
-    function wrap() { if (half) { while (x <= -half) x += half; while (x > 0) x -= half; } }
-    (function loop(now) {
-      requestAnimationFrame(loop);
-      var dt = Math.min(64, now - prev); prev = now;
-      if (!seen) return;
-      if (!dragging) {
-        cur += ((hovering ? 0 : speed) - cur) * 0.05;
-        x -= cur * dt;
-        if (Math.abs(v) > 0.002) { x += v * dt; v *= Math.pow(0.94, dt / 16); } else v = 0;
-      }
-      wrap(); track.style.transform = 'translate3d(' + x + 'px,0,0)';
-    })(prev);
+    var SPEED = 0.045; // px per ms
+    var half = 0, dur = 1, anim = null, x = 0, v = 0, rate = 1, rateTo = 1;
+    var down = false, dragging = false, sx = 0, sxOff = 0, lx = 0, lt = 0, moved = 0, coast = 0, ramp = 0, seen = false;
+    var canAnim = typeof track.animate === 'function';
+
+    function wrapX(n) { if (half) { n = n % half; if (n > 0) n -= half; } return n; }
+    function pos() { return anim ? -((anim.currentTime || 0) % dur) / dur * half : x; }
+    function setX(n) { x = wrapX(n); if (anim) anim.currentTime = (-x / half) * dur; else track.style.transform = 'translate3d(' + x + 'px,0,0)'; }
+    function build() {
+      var keep = half ? pos() / half : 0;
+      half = track.scrollWidth / 2; if (!half) return;
+      dur = half / SPEED;
+      if (anim) anim.cancel();
+      if (!canAnim || reduce) { anim = null; setX(keep * half); return; }
+      anim = track.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(' + (-half) + 'px,0,0)' }], { duration: dur, iterations: Infinity, easing: 'linear' });
+      anim.currentTime = -keep * dur;
+      anim.playbackRate = rate;
+      if (!seen || dragging || coast) anim.pause();
+    }
+    var rt, lastW = innerWidth;
+    addEventListener('resize', function () { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(build, 200); });
+    addEventListener('load', build); build();
+
+    // play only while on screen and not being dragged or coasting
+    function sync() { if (!anim) return; if (seen && !dragging && !coast) { if (anim.playState !== 'running') anim.play(); } else if (anim.playState === 'running') anim.pause(); }
+    new IntersectionObserver(function (es) { seen = es[0].isIntersecting; sync(); }).observe(rv);
+
+    // hover (mouse only): ease the speed down to a stop, and back up on leave
+    function rampTo(target) {
+      rateTo = target; if (ramp) return;
+      (function step() {
+        rate += (rateTo - rate) * 0.08; if (Math.abs(rateTo - rate) < 0.01) rate = rateTo;
+        if (anim) anim.playbackRate = rate;
+        ramp = rate === rateTo ? 0 : requestAnimationFrame(step);
+      })();
+    }
+    if (hover) { rv.addEventListener('mouseenter', function () { rampTo(0); }); rv.addEventListener('mouseleave', function () { rampTo(1); }); }
+
+    // drag: the browser keeps vertical swipes (touch-action: pan-y); a sideways move takes over the row
     rv.addEventListener('pointerdown', function (e) {
-      dragging = true; moved = 0; sx = lx = e.clientX; sxOff = x; lt = performance.now(); v = 0;
-      rv.classList.add('drag'); rv.setPointerCapture(e.pointerId);
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      down = true; dragging = false; moved = 0; sx = lx = e.clientX; lt = performance.now(); v = 0;
     });
     rv.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      var now = performance.now();
-      x = sxOff + (e.clientX - sx); moved = Math.max(moved, Math.abs(e.clientX - sx));
+      if (!down) return;
+      var dx = e.clientX - sx, now = performance.now();
+      if (!dragging) {
+        if (Math.abs(dx) < 4) return;
+        dragging = true; if (coast) { cancelAnimationFrame(coast); coast = 0; }
+        sxOff = pos() - dx; sync(); rv.classList.add('drag');
+        try { rv.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      setX(sxOff + dx); moved = Math.max(moved, Math.abs(dx));
       v = (e.clientX - lx) / Math.max(1, now - lt); lx = e.clientX; lt = now;
     });
-    function end() { if (!dragging) return; dragging = false; rv.classList.remove('drag'); v = Math.max(-2.5, Math.min(2.5, v)); }
+    function end() {
+      down = false; if (!dragging) return;
+      dragging = false; rv.classList.remove('drag');
+      v = Math.max(-2.5, Math.min(2.5, v));
+      if (performance.now() - lt > 80) v = 0; // finger rested before lifting: no fling
+      var prev = performance.now();
+      (function glide(now) {
+        var dt = Math.min(48, now - prev); prev = now;
+        if (Math.abs(v) > 0.02) { setX(x + v * dt); v *= Math.pow(0.93, dt / 16); coast = requestAnimationFrame(glide); }
+        else { coast = 0; sync(); }
+      })(prev);
+    }
     rv.addEventListener('pointerup', end); rv.addEventListener('pointercancel', end);
     rv.addEventListener('click', function (e) { if (moved > 6) { e.preventDefault(); e.stopPropagation(); } }, true);
-    if (hover) { rv.addEventListener('mouseenter', function () { hovering = true; }); rv.addEventListener('mouseleave', function () { hovering = false; }); }
-    new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(rv);
+    rv.addEventListener('dragstart', function (e) { e.preventDefault(); });
   })();
 
   // ---------- footer: extra floating particles over the engine aurora ----------
   setTimeout(function () {
     var fx = $('.foot .footfx'); if (!fx || reduce) return;
-    for (var i = 0; i < 34; i++) {
+    for (var i = 0, n = touch ? 12 : 34; i < n; i++) {
       var d = D.createElement('div'); d.className = 'dot fl';
       var s = 2 + Math.random() * 4;
       d.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s.toFixed(1) + 'px;height:' + s.toFixed(1) + 'px;' +
