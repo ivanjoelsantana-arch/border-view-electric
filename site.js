@@ -16,6 +16,14 @@
   function onReady(fn) { if (window.__bveReady) fn(); else D.addEventListener('bve:ready', fn, { once: true }); }
   onReady(function () { if (lenis) lenis.start(); if (hasGsap) ScrollTrigger.refresh(); });
 
+  // hero photo: after the clip-path reveal, remove the mask so the photo is a plain, cheap layer
+  (function () {
+    var m = $('.hero-media'); if (!m) return;
+    function done() { m.classList.add('revealed'); }
+    m.addEventListener('transitionend', function (e) { if (e.target === m && e.propertyName === 'clip-path') done(); });
+    onReady(function () { setTimeout(done, 2300); }); // fallback: 0.35s delay + 1.6s reveal
+  })();
+
   // ---------- nav ----------
   var top = $('#nav-wrap'), nav = $('#nav'), mbar = $('#mbar');
   function onScroll() {
@@ -107,10 +115,14 @@
       }
       return t.p[t.p.length - 1];
     }
-    var last = performance.now();
+    var last = performance.now(), scrollAt = -1e9, drawn = 0;
+    if (touch) addEventListener('scroll', function () { scrollAt = performance.now(); }, { passive: true });
     function frame(now) {
       requestAnimationFrame(frame);
       if (!visible) { last = now; return; }
+      // tablets/phones: leave the main thread free while scrolling, and draw at about 30fps otherwise
+      if (touch && (now - scrollAt < 180 || now - drawn < 30)) return;
+      drawn = now;
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!hover || mx < -900) { var tt = (now - t0) / 1000; tx = W * (0.68 + Math.sin(tt * 0.35) * 0.2); ty = H * (0.45 + Math.sin(tt * 0.53) * 0.25); }
       mx += (tx - mx) * 0.09; my += (ty - my) * 0.09;

@@ -151,6 +151,9 @@ html.is-ready .h-in{opacity:1;transform:none}
   clip-path:inset(14% 10% 14% 10% round 28px);opacity:0;transform:scale(.97);
   transition:clip-path 1.6s var(--ease) .35s,opacity 1s ease .35s,transform 1.6s var(--ease) .35s}
 html.is-ready .hero-media{clip-path:inset(-30% -30% -30% -30% round 0);opacity:1;transform:none}
+/* once the reveal has played, drop the mask entirely: a lingering clip-path makes WebKit repaint the photo
+   (and the floating chips on it) every frame while scrolling */
+html.is-ready .hero-media.revealed{clip-path:none;transition:none}
 .hero-media::before{content:"";position:absolute;inset:-14px;border:1px solid color-mix(in oklch,var(--accent) 32%,transparent);border-radius:38px;pointer-events:none}
 .hm-frame{position:absolute;inset:0;border-radius:28px;overflow:hidden;background:var(--raised);box-shadow:0 50px 120px -40px var(--shadow)}
 .hm-frame img{position:absolute;left:0;top:-6%;width:100%;height:112%;object-fit:cover;object-position:50% 30%;transform:translate3d(0,var(--py,0px),0) scale(1.02)}
@@ -632,3 +635,6 @@ html.touch .find-shield span{opacity:1;transform:none}
 /* ============ CURSOR: the visitor's normal system pointer (engine's custom dot + ring turned off) ============ */
 body{cursor:auto}
 .cur,.cur-r{display:none!important}
+
+/* hero photo on touch: no parallax room needed, so no transformed layer inside the rounded frame */
+html.touch .hm-frame img{top:0;height:100%;transform:none}
