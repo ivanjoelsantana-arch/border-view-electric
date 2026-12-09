@@ -580,3 +580,51 @@ html.touch .svc-track{overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-
 html.touch .svc-track::-webkit-scrollbar{display:none}
 html.touch .sp{scroll-snap-align:center}
 html.touch .sp:hover .sp-img img{transform:none}
+
+/* ============ FIND US (map) ============ */
+.find{position:relative;padding:clamp(110px,15vh,170px) 0 clamp(90px,12vh,140px)}
+.find-head{display:flex;justify-content:space-between;align-items:flex-end;gap:40px;margin-bottom:clamp(30px,5vh,50px)}
+.find-head .h2 em{font:italic 400 1.04em/1 var(--serif);letter-spacing:-.01em;color:var(--accent)}
+.find-note{max-width:38ch;color:var(--muted);font-size:16px;margin:0}
+.find-map{position:relative;height:clamp(420px,62vh,600px);border-radius:28px;overflow:hidden;border:1px solid var(--hair);background:var(--raised);box-shadow:0 50px 120px -50px var(--shadow);isolation:isolate}
+/* Google's light map, turned night-mode and pulled toward the brand navy */
+.find-map iframe{position:absolute;left:-2px;top:-170px;width:calc(100% + 4px);height:calc(100% + 340px);border:0;display:block;
+  filter:invert(.92) hue-rotate(185deg) saturate(.5) brightness(.92) contrast(.92)}
+.find-tint{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(70% 90% at 0% 100%,color-mix(in oklch,var(--bg) 82%,transparent),transparent 62%),color-mix(in oklch,var(--navy) 26%,transparent)}
+.find-pin{position:absolute;left:50%;top:50%;z-index:1;width:46px;height:46px;margin:-40px 0 0 -23px;pointer-events:none;transition:opacity .4s}
+.find-pin span{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--pink);box-shadow:0 0 0 5px color-mix(in oklch,var(--accent) 22%,transparent),0 12px 30px -6px color-mix(in oklch,var(--accent) 60%,transparent)}
+.find-pin span svg{width:20px;height:20px;fill:var(--pink);color:var(--pink)}
+.find-pin i{position:absolute;inset:0;border-radius:50%;background:var(--accent);opacity:.5;animation:pinRing 2.4s var(--ease) infinite}
+@keyframes pinRing{0%{transform:scale(1);opacity:.5}100%{transform:scale(3.2);opacity:0}}
+.find-map.live .find-pin{opacity:0}
+.find-shield{position:absolute;inset:0;z-index:1;border:0;padding:0;margin:0;background:transparent;cursor:pointer;display:flex;align-items:flex-start;justify-content:flex-end}
+.find-shield span{margin:22px;padding:10px 16px;border-radius:999px;font:700 12px var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);
+  background:color-mix(in oklch,var(--bg) 88%,transparent);border:1px solid var(--hair);opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .45s var(--ease)}
+.find-map:hover .find-shield span,.find-shield:focus-visible span{opacity:1;transform:none}
+.find-map.live .find-shield{display:none}
+.find-map.live .find-tint{opacity:.35}
+.find-card{position:absolute;z-index:2;left:clamp(16px,3vw,34px);bottom:clamp(16px,3vw,34px);width:min(380px,calc(100% - 32px));padding:26px 26px 24px;border-radius:22px;
+  background:color-mix(in oklch,var(--raised) 97%,transparent);border:1px solid var(--hair);box-shadow:0 30px 70px -30px var(--shadow)}
+.find-logo{position:absolute;right:22px;top:-24px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid var(--hair);box-shadow:0 0 0 6px color-mix(in oklch,var(--accent) 16%,transparent)}
+.find-logo img{width:44px;height:44px;border-radius:50%;display:block}
+.find-card b{display:block;font:800 21px/1.15 var(--disp);letter-spacing:-.02em;margin-bottom:8px;padding-right:56px}
+.find-addr{display:block;font-size:15.5px;color:color-mix(in oklch,var(--ink) 86%,transparent)}
+.find-open{display:flex;align-items:center;gap:10px;margin:14px 0 20px;font:600 13.5px var(--disp);color:var(--muted)}
+.find-open em{font-style:normal}
+.find-open i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.find-open.is-open{color:var(--ink)}
+.find-open.is-open i{background:oklch(0.8 0.17 150);box-shadow:0 0 0 4px oklch(0.8 0.17 150 / .18);animation:pulse 2.2s infinite}
+.find-btns{display:flex;flex-wrap:wrap;gap:10px}
+@media (max-width:900px){
+  .find-head{flex-direction:column;align-items:flex-start;gap:16px}
+  .find-map{height:auto;display:flex;flex-direction:column;background:var(--raised)}
+  .find-tint,.find-shield{position:absolute;inset:0;height:340px;width:100%}
+  .find-map iframe{top:-170px;height:680px}
+  .find-pin{top:170px}
+  .find-map::before{content:"";display:block;height:340px;flex:none}
+  .find-card{position:relative;left:auto;bottom:auto;width:auto;border:0;border-top:1px solid var(--hair);border-radius:0;box-shadow:none;background:var(--raised)}
+  .find-logo{top:-28px}
+}
+html.touch .find-shield span{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.find-pin i{animation:none;opacity:0}}

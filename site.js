@@ -336,5 +336,31 @@
     $$('input, textarea', f).forEach(function (el) { el.addEventListener('input', function () { el.classList.remove('bad'); }); });
   })();
 
+  // ---------- find us: map stays still under the page scroll until the visitor chooses to use it ----------
+  (function findUs() {
+    var map = $('.find-map'), shield = $('.find-shield'); if (!map || !shield) return;
+    var frame = $('iframe', map);
+    shield.addEventListener('click', function () { map.classList.add('live'); if (frame) { frame.removeAttribute('tabindex'); frame.focus(); } });
+    map.addEventListener('mouseleave', function () { map.classList.remove('live'); });
+    D.addEventListener('pointerdown', function (e) { if (!map.contains(e.target)) map.classList.remove('live'); });
+    // open / closed, on Winkler time (Mon to Thu 7:30 to 17:30, Fri 7:30 to 17:00)
+    var el = $('[data-open]'); if (!el) return;
+    function status() {
+      var p = {}; try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+          .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+      } catch (_) { return; }
+      var day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), m = (+p.hour) * 60 + (+p.minute);
+      var close = day >= 1 && day <= 4 ? 1050 : day === 5 ? 1020 : 0, open = close && m >= 450 && m < close;
+      var next = day === 5 || day === 6 || (day === 0) ? 'Mon' : (m < 450 ? 'today' : 'tomorrow');
+      if (day === 5 && m < 450) next = 'today';
+      el.classList.toggle('is-open', open);
+      el.querySelector('em').textContent = open
+        ? 'Open now · until ' + (close === 1050 ? '5:30' : '5') + ' PM'
+        : 'Closed · opens ' + next + ' 7:30 AM · 24/7 emergency line';
+    }
+    status(); setInterval(status, 60000);
+  })();
+
   var yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
 })();
