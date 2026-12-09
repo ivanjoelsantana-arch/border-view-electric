@@ -628,3 +628,7 @@ html.touch .sp:hover .sp-img img{transform:none}
 }
 html.touch .find-shield span{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.find-pin i{animation:none;opacity:0}}
+
+/* ============ CURSOR: the visitor's normal system pointer (engine's custom dot + ring turned off) ============ */
+body{cursor:auto}
+.cur,.cur-r{display:none!important}
